@@ -174,13 +174,40 @@
   @media (prefers-reduced-motion:reduce){
     #count,#acts,.btn{transition:none;}
   }
+  #btnLanguage{
+    position:fixed;z-index:40;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));
+    min-height:38px;padding:0 11px;border:1px solid var(--litLine);background:#10151c;
+    color:var(--lit);font:inherit;font-size:13px;cursor:pointer;
+  }
+  #btnLanguage::after{content:"";display:inline-block;margin-left:7px;border:4px solid transparent;border-top-color:currentColor;transform:translateY(2px);}
+  #languageDialog{
+    width:min(300px,calc(100vw - 32px));max-height:calc(100dvh - 24px);padding:20px;border:2px solid var(--litLine);
+    color:var(--lit);background:#12171f;
+  }
+  #languageDialog::backdrop{background:rgba(5,7,11,.68);}
+  #languageDialog label{display:block;margin-bottom:8px;font-weight:600;}
+  #languagePicker{width:100%;min-height:44px;padding:6px 10px;background:var(--night2);color:var(--lit);border:1px solid var(--lit2);font:inherit;}
+  #languageDialog .btn{margin-top:16px;}
+  #btnLanguage:focus-visible,#languagePicker:focus-visible{outline:2px solid var(--lit2);outline-offset:2px;}
+  #intro{padding-top:calc(55px + env(safe-area-inset-top));}
+  #btnClose{right:calc(54px + env(safe-area-inset-right));}
+  @media (max-height:420px){
+    #intro,#ui{padding-bottom:calc(12px + env(safe-area-inset-bottom));}
+    #introActs .btn,#acts .btn{padding-block:9px;}
+  }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="room"></div>
 
-<button id="btnMute" type="button" aria-label="소리">
+<button id="btnLanguage" type="button" aria-haspopup="dialog" aria-controls="languageDialog" aria-label="언어 · 한국어">한국어</button>
+<dialog id="languageDialog" aria-labelledby="languageLabel">
+  <label id="languageLabel" for="languagePicker" data-message="language">언어</label>
+  <select id="languagePicker" autofocus><option value="auto">자동</option></select>
+  <button type="button" class="btn" id="languageDone" data-message="done">돌아가기</button>
+</dialog>
+<button id="btnMute" type="button" aria-label="소리 끄기" data-label="mute">
   <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
     <path d="M3.6 9.3h3.5L11.8 5.3v13.4L7.1 14.7H3.6z" fill="currentColor"/>
     <g class="wv" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
@@ -193,9 +220,9 @@
 </button>
 
 <div id="intro">
-  <div id="title">나에게서 도망치기</div>
+  <div id="title" data-message="title">나에게서 도망치기</div>
   <div id="introActs">
-    <button class="btn" id="btnStart">도망치기</button>
+    <button class="btn" id="btnStart" data-message="start">도망치기</button>
     <button class="btn quiet" id="btnRankIntro">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
            fill="none" stroke="currentColor" stroke-width="1.7"
@@ -206,7 +233,7 @@
         <path d="M12 13.5v3.2"/>
         <path d="M9.4 20.2l.6-3.5h4l.6 3.5z"/>
       </svg>
-      <span>랭킹</span>
+      <span data-message="board">랭킹</span>
     </button>
   </div>
 </div>
@@ -214,25 +241,25 @@
 <div id="ui">
   <div id="count">0</div>
   <div id="acts">
-    <button class="btn" id="btnRank">랭킹 등록하기</button>
-    <button class="btn quiet" id="btnAgain">다시 도망치기</button>
+    <button class="btn" id="btnRank" data-message="post">랭킹 등록하기</button>
+    <button class="btn quiet" id="btnAgain" data-message="again">다시 도망치기</button>
   </div>
 </div>
 
-<div id="panel">
-  <button id="btnClose" type="button" aria-label="닫기">
+<div id="panel" role="region" aria-label="랭킹" data-label="board">
+  <button id="btnClose" type="button" aria-label="닫기" data-label="close">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M6 6l12 12M18 6L6 18"/>
     </svg>
   </button>
   <div class="box" id="nameRow">
-    <input id="nameIn" maxlength="8" autocomplete="off" spellcheck="false" aria-label="이름">
-    <button class="btn" id="btnSend">등록</button>
+    <input id="nameIn" maxlength="8" autocomplete="off" spellcheck="false" aria-label="이름" data-label="name" placeholder="이름">
+    <button class="btn" id="btnSend" data-message="send">등록</button>
   </div>
   <div id="board"></div>
-  <div class="note" id="note"></div>
-  <div class="box" id="backBox"><button class="btn quiet" id="btnBack">다시 도망치기</button></div>
+  <div class="note" id="note" role="status"></div>
+  <div class="box" id="backBox"><button class="btn quiet" id="btnBack" data-message="again">다시 도망치기</button></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -354,6 +381,100 @@ var boardEl = document.getElementById("board");
 var noteEl = document.getElementById("note");
 var nameIn = document.getElementById("nameIn");
 var muteEl = document.getElementById("btnMute");
+
+const SplitLanguage = (() => {
+  const tags = ['ko','en','ja','zh-Hans','zh-Hant'];
+  const names = ['한국어','English','日本語','简体中文','繁體中文'];
+  const key = 'split.language';
+  const messages = {
+    title: ['나에게서 도망치기','Run from Yourself','自分から逃げろ','逃离自己','逃離自己'],
+    start: ['도망치기','Run','逃げる','逃跑','逃跑'],
+    again: ['다시 도망치기','Run again','もう一度逃げる','再逃一次','再逃一次'],
+    board: ['랭킹','Leaderboard','ランキング','排行榜','排行榜'],
+    post: ['랭킹 등록하기','Post your score','スコアを登録','提交成绩','登錄成績'],
+    send: ['등록','Submit','登録','提交','送出'],
+    name: ['이름','Name','名前','名字','名字'],
+    close: ['닫기','Close','閉じる','关闭','關閉'],
+    mute: ['소리 끄기','Mute sound','音を消す','静音','靜音'],
+    unmute: ['소리 켜기','Unmute sound','音を出す','开启声音','開啟聲音'],
+    language: ['언어','Language','言語','语言','語言'],
+    auto: ['자동','Auto','自動','自动','自動'],
+    done: ['돌아가기','Return to game','ゲームに戻る','返回游戏','回到遊戲'],
+    loading: ['불러오는 중','Loading scores…','読み込み中…','正在加载成绩…','正在載入成績…'],
+    sending: ['보내는 중','Submitting score…','送信中…','正在提交成绩…','正在送出成績…'],
+    empty: ['아직 등록된 기록이 없습니다','No scores yet','まだ記録がありません','还没有成绩','還沒有成績'],
+    loadFailed: ['지금은 순위를 불러오지 못했습니다','Couldn’t load the leaderboard','ランキングを読み込めませんでした','暂时无法加载排行榜','暫時無法載入排行榜'],
+    sendFailed: ['등록하지 못했습니다','Couldn’t submit your score','スコアを登録できませんでした','未能提交成绩','無法送出成績']
+  };
+  const button = document.getElementById('btnLanguage');
+  const picker = document.getElementById('languagePicker');
+  const input = document.getElementById('nameIn');
+  let preference = 'auto', column = -1;
+  try {
+    const saved = localStorage.getItem(key);
+    if (tags.includes(saved)) preference = saved;
+  } catch {}
+  for (const [i, tag] of tags.entries()) {
+    const option = new Option(names[i],tag);
+    option.lang = tag;
+    picker.add(option);
+  }
+  function browserLanguage() {
+    for (const tag of [...(navigator.languages || []), navigator.language || '']) {
+      const [base, ...parts] = tag.toLowerCase().split(/[-_]/);
+      if (base === 'zh') {
+        if (parts.includes('hans')) return 'zh-Hans';
+        return parts.some(p => ['hant','tw','hk','mo'].includes(p)) ? 'zh-Hant' : 'zh-Hans';
+      }
+      if (tags.includes(base)) return base;
+    }
+    return 'ko';
+  }
+  function text(id) { return messages[id][column]; }
+  function setNote(id) {
+    noteEl.dataset.message = id;
+    noteEl.textContent = id ? text(id) : '';
+  }
+  function refresh() {
+    const detected = browserLanguage();
+    const tag = preference === 'auto' ? detected : preference;
+    const next = tags.indexOf(tag);
+    if (next !== column) {
+      column = next;
+      document.documentElement.lang = tag;
+      document.title = text('title');
+      for (const node of document.querySelectorAll('[data-message]')) {
+        node.textContent = node.dataset.message ? text(node.dataset.message) : '';
+      }
+      for (const node of document.querySelectorAll('[data-label]')) {
+        node.setAttribute('aria-label',text(node.dataset.label));
+      }
+      input.placeholder = text('name');
+      button.textContent = names[column];
+      button.setAttribute('aria-label',text('language') + ' · ' + names[column]);
+    }
+    picker.options[0].text = text('auto') + ' · ' + names[tags.indexOf(detected)];
+    picker.value = preference;
+  }
+  picker.addEventListener('change', () => {
+    preference = picker.value;
+    try {
+      if (preference === 'auto') localStorage.removeItem(key);
+      else localStorage.setItem(key,preference);
+    } catch {}
+    refresh();
+  });
+  window.addEventListener('languagechange',refresh);
+  window.addEventListener('storage', e => {
+    if (e.key !== key && e.key !== null) return;
+    preference = tags.includes(e.newValue) ? e.newValue : 'auto';
+    refresh();
+  });
+  refresh();
+  return {text,setNote};
+})();
+
+var languageDialog = document.getElementById("languageDialog");
 
 var W=0,H=0,DPR=1;
 var COL = { paper:"#ECEEF1", floor:"#E3E6EA", line:"#CFD4DA", ghost:"#98A0A9", ink:"#1B2430",
@@ -610,8 +731,9 @@ var audio = (function(){
 })();
 
 function syncMuteIcon(){
-  if(audio.isOn()) muteEl.classList.remove("off");
-  else muteEl.classList.add("off");
+  muteEl.classList.toggle("off", !audio.isOn());
+  muteEl.dataset.label = audio.isOn() ? "mute" : "unmute";
+  muteEl.setAttribute("aria-label",SplitLanguage.text(muteEl.dataset.label));
 }
 muteEl.addEventListener("click", function(){
   audio.setOn(!audio.isOn());
@@ -770,10 +892,11 @@ function keyName(e){
 }
 
 window.addEventListener("keydown", function(e){
-  if(panelEl.classList.contains("on")) return;
+  if(languageDialog.open || panelEl.classList.contains("on")) return;
   var n = keyName(e);
   if(n){ e.preventDefault(); keys.add(n); audio.unlock(); return; }
   if(e.key===" "||e.key==="Enter"){
+    if(e.target.closest?.("button, input, select")) return;
     if(phase===PHASE.INTRO){ e.preventDefault(); startRun(); }
     else if(e.key===" ") e.preventDefault();
   }
@@ -1674,13 +1797,17 @@ function fetchBoard(cb){
     if(cb) cb(!boardFailed);
   });
 }
+function setBoardNote(id){
+  const current = noteEl.dataset.message;
+  if(current !== "sending" && current !== "sendFailed") SplitLanguage.setNote(id);
+}
 function renderBoard(highlightName){
   if(!boardRows || !boardRows.length){
     boardEl.innerHTML = "";
-    noteEl.textContent = boardFailed ? "지금은 순위를 불러오지 못했습니다" : "";
+    setBoardNote(boardFailed ? "loadFailed" : "empty");
     return;
   }
-  noteEl.textContent = "";
+  setBoardNote("");
   var html = "";
   for(var i=0;i<boardRows.length && i<50;i++){
     var r = boardRows[i];
@@ -1697,7 +1824,7 @@ function renderBoard(highlightName){
 }
 function openBoard(highlightName){
   if(boardRows) renderBoard(highlightName);
-  else noteEl.textContent = "불러오는 중";
+  else setBoardNote("loading");
   fetchBoard(function(){ renderBoard(highlightName); });
 }
 
@@ -1751,7 +1878,7 @@ btnRankIntro.addEventListener("click", function(){
   audio.unlock();
   panelEl.classList.add("viewonly");
   panelEl.classList.add("on");
-  noteEl.textContent = "";
+  SplitLanguage.setNote("");
   openBoard(savedName() || null);
 });
 btnClose.addEventListener("click", function(){
@@ -1763,7 +1890,7 @@ btnRank.addEventListener("click", function(){
   panelEl.classList.remove("viewonly");
   panelEl.classList.add("on");
   nameIn.value = savedName();
-  noteEl.textContent = "";
+  SplitLanguage.setNote("");
   openBoard(null);
   if(!nameIn.value) setTimeout(function(){ nameIn.focus(); }, 60);
 });
@@ -1784,28 +1911,37 @@ btnSend.addEventListener("click", function(){
   if(!n){ nameIn.focus(); return; }
   rememberName(n);
   btnSend.disabled = true;
-  noteEl.textContent = "보내는 중";
+  SplitLanguage.setNote("sending");
   submitScore(n, function(ok){
     btnSend.disabled = false;
     if(ok){
-      noteEl.textContent = "";
+      SplitLanguage.setNote("");
       setTimeout(function(){ boardRows = null; openBoard(n); }, 400);
     } else {
-      noteEl.textContent = "등록하지 못했습니다";
+      SplitLanguage.setNote("sendFailed");
     }
   });
 });
 nameIn.addEventListener("keydown", function(e){
-  if(e.key === "Enter") btnSend.click();
+  if(e.key === "Enter" && !e.isComposing && e.keyCode !== 229) btnSend.click();
 });
 
 /* ══════════════════════════════════════════════════ 루프 */
 var paused = false;
-document.addEventListener("visibilitychange", function(){
-  paused = document.hidden;
+function syncPause(){
+  paused = document.hidden || languageDialog.open;
   audio.duck(paused);
-  if(!paused) last = 0;
+  last = 0;
+}
+document.addEventListener("visibilitychange", syncPause);
+document.getElementById("btnLanguage").addEventListener("click", function(){
+  keys.clear();
+  if(stick) endStick({pointerId:stick.id});
+  languageDialog.showModal();
+  syncPause();
 });
+document.getElementById("languageDone").addEventListener("click", function(){ languageDialog.close(); });
+languageDialog.addEventListener("close", syncPause);
 
 var last = 0;
 function loop(now){
